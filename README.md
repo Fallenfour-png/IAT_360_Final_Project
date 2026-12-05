@@ -28,14 +28,14 @@ Full definitions, tie-break rules and the annotation process are in **[label_gui
 There's no separate Kaggle test split: all Kaggle labels go to train/val, and the test set is entirely out-of-source, so it shows whether the model works beyond its training data.
 
 **Data notes**
-- Target was 800 labelled reviews (160 per class). The base case uses the 500 done so far.
+- Target was 800 labelled reviews (160 per class). The current runs use the 500 done so far.
 - Test currently has 89 of 120: Joseph's 30 rows are still empty, and one review was entered twice with different labels. It's resolved to `mixed` per the label guide (see `RESOLVED_CONFLICTS` in `prepare_data.py`), so `no_effect` has 17.
 - **Base case: every review is assumed to be English.** There's no language detection, translation or filtering.
 
 ## Method
 **Pre-processing** (fixed for every run, not hyperparameters): strip and dedupe text, run leakage checks between splits, tokenize with `max_length=256` (train/val token length p50 = 51, p95 = 132, max = 173, so nothing is truncated). There's no augmentation in the base case. Any augmentation added later counts as pre-processing too.
 
-**Training:** HF `Trainer`, **fixed 50-epoch budget for every run**. Epochs are not a hyperparameter. We evaluate each epoch, read the stopping point from the train-vs-validation loss curve, and keep the checkpoint with the lowest validation loss. The progress bar counts steps (batches of 16), not reviews: 425 training reviews ÷ 16 = 27 steps per epoch. The other 75 labelled reviews are validation and are never trained on.
+**Training:** HF `Trainer`, **fixed 50-epoch budget for every run** (baseline and final refit). Epochs are not a hyperparameter. We evaluate each epoch, read the stopping point from the train-vs-validation loss curve, and keep the checkpoint with the lowest validation loss. The progress bar counts steps (batches of 16), not reviews: 425 training reviews ÷ 16 = 27 steps per epoch. The other 75 labelled reviews are validation and are never trained on.
 
 **Hyperparameters** (base case → sweep grid): learning rate 2e-5 → {2e-5, 3e-5, 5e-5}, batch size 16 → {8, 16, 32}, weight decay 0.01 → {0, 0.01}, warmup 0.1 → {0, 0.1}. Seed 42.
 
@@ -43,33 +43,50 @@ There's no separate Kaggle test split: all Kaggle labels go to train/val, and th
 
 **Baseline:** TF-IDF (1–2-grams) + logistic regression. (A star-rating rule baseline isn't possible because the labelled sheet has no ratings.)
 
-## Results: base case
-> These numbers are from the first **10-epoch** run. Rerun the notebook with the 50-epoch budget, then update this section.
+## Results
+Full output: [`results/baseline/`](results/baseline) and [`results/final_refit/`](results/final_refit) · notebooks: [`Outcome_DistilBERT_Baseline.ipynb`](Outcome_DistilBERT_Baseline.ipynb), [`Outcome_DistilBERT_Final_Refit.ipynb`](Outcome_DistilBERT_Final_Refit.ipynb)
 
-Full output: [`results/baseline/`](results/baseline) · notebook: [`Outcome_DistilBERT_Baseline.ipynb`](Outcome_DistilBERT_Baseline.ipynb)
+Both DistilBERT runs use the same settings: lr 2e-5, batch 16, weight decay 0.01, warmup 0.1, `max_length` 256, seed 42, fixed 50-epoch budget.
 
-| Model | Val macro-F1 | Test macro-F1 | Test accuracy |
-|---|---|---|---|
-| TF-IDF + logistic regression | 0.799 | **0.664** | 0.663 |
-| DistilBERT base case | **0.934** | 0.641 | 0.640 |
-| DistilBERT, abstain below 0.75 confidence | 0.953 (on 83% of val) | 0.699 (on 73% of test) | |
+| Model | Trained on | Val macro-F1 | Test macro-F1 | Test accuracy |
+|---|---|---|---|---|
+| TF-IDF + logistic regression | 425 | 0.799 | **0.664** | 0.663 |
+| DistilBERT baseline (checkpoint from epoch 10, lowest val loss) | 425 | **0.947** | 0.636 | 0.640 |
+| DistilBERT final refit (train + val, weights after epoch 50) | 500 | n/a | 0.629 | 0.629 |
+| Baseline, abstain below 0.65 confidence | 425 | 0.959 (on 96% of val) | 0.662 (on 91% of test) | |
+| Final refit, abstain below 0.65 confidence | 500 | n/a | 0.661 (on 93% of test) | |
 
-Test per-class F1 (DistilBERT): worked_well 0.84 · caused_reaction 0.68 · no_outcome 0.65 · no_effect 0.57 · mixed 0.47. `caused_reaction` recall is 0.78.
+Test per-class F1:
 
-| Loss curves (best epoch 9) | F1–confidence curve |
+| Class | Baseline | Final refit |
+|---|---|---|
+| worked_well | 0.77 | 0.75 |
+| no_effect | 0.61 | 0.56 |
+| caused_reaction | 0.67 | 0.70 |
+| mixed | 0.44 | 0.50 |
+| no_outcome | 0.69 | 0.63 |
+
+`caused_reaction` recall is 0.78 for both models.
+
+| Baseline loss curves (best epoch 10) | Baseline F1–confidence curve |
 |---|---|
 | ![loss curve](results/baseline/loss_curve.png) | ![F1-confidence curve](results/baseline/f1_confidence_curve.png) |
 
-![confusion matrix](results/baseline/confusion_matrix.png)
+| Baseline confusion matrix | Final refit confusion matrix |
+|---|---|
+| ![baseline confusion matrix](results/baseline/confusion_matrix.png) | ![final refit confusion matrix](results/final_refit/confusion_matrix.png) |
 
-**What the base case shows**
-- Validation loss keeps falling until epoch 9 and ticks up at epoch 10, so training is close to the start of overfitting at the 10-epoch budget. The train/val gap widens after epoch 5.
-- There's a large val→test drop (0.93 → 0.64). It isn't leakage: val and test are equally dissimilar to train (median TF-IDF max-similarity 0.28 vs. 0.27). The test reviews come from other sites and other annotators.
-- On the out-of-source test set, DistilBERT does **not** yet beat TF-IDF (0.641 vs. 0.664). With n = 89, that gap is within noise.
-- The main confusions are `mixed` → `caused_reaction` (7 of 18) and `no_outcome` → `no_effect` (7 of 18), the boundaries the label guide flags as hardest.
-- Abstaining on low-confidence reviews raises test macro-F1 to 0.70 while keeping 73% of reviews.
+![final refit training loss](results/final_refit/train_loss.png)
 
-**Next steps:** finish the 800 labels and Joseph's 30 test reviews; add more English review data to train/val (confirm with TA); run the hyperparameter sweep (each teammate copies `CONFIG` in the notebook); rerun the best config with 3 seeds (mean ± std); error analysis on `results/baseline/predictions.csv`.
+**What the results show**
+- **Stopping point:** validation loss is lowest at **epoch 10** (0.243), then climbs slowly to 0.333 at epoch 50 while training loss goes to about 0. That's the start of overfitting. Validation macro-F1 stays around 0.95 after epoch 10, so the later epochs mostly make the model more overconfident rather than changing its labels. The baseline keeps the epoch-10 checkpoint.
+- **Final refit:** training on all 500 reviews didn't improve test macro-F1 (0.629 vs. 0.636). The refit has no validation set, so it keeps the weights after epoch 50, past the epoch-10 stopping point. An earlier 10-epoch refit scored 0.653. With 89 test reviews, all of these differences are within noise.
+- **Val→test drop (0.95 → 0.64):** it isn't leakage. Val and test are equally dissimilar to train (median TF-IDF max-similarity 0.28 vs. 0.27). The test reviews come from other sites and other annotators, so the model doesn't yet generalize well beyond the 500 Sephora reviews.
+- **DistilBERT vs. TF-IDF:** on the out-of-source test set, DistilBERT doesn't yet beat TF-IDF (0.636 vs. 0.664). This points to more and more varied training data as the next step, rather than more epochs.
+- **Main confusions:** `mixed` → `caused_reaction` (baseline 7 of 18, refit 5 of 18) and `no_outcome` → `no_effect` (7 and 6 of 18). These are the boundaries the label guide flags as hardest.
+- **Confidence threshold:** abstaining on reviews below 0.65 confidence raises test macro-F1 to about 0.66 while keeping 91–93% of reviews.
+
+**Next steps:** grow training data to 800–1,000 reviews, weighted toward `mixed`, `no_effect` and `no_outcome`, from more Sephora products and a second source such as Amazon skincare reviews (confirm with TA). Finish Joseph's 30 test reviews and replace Amy's duplicate. Run the hyperparameter sweep (each teammate copies `CONFIG` in the baseline notebook). Rerun the best config with 3 seeds (mean ± std). Do error analysis on `results/baseline/predictions.csv`.
 
 ## How to run
 
@@ -108,7 +125,7 @@ It should end with **train 425 / val 75 / test 89**.
 ```
 jupyter lab
 ```
-Open `Outcome_DistilBERT_Baseline.ipynb`, check that the kernel (top right) is **Python (IAT360 NLP)**, then **Run → Run All Cells**. It takes about 3–5 minutes on an RTX 5060 Ti (much longer on a CPU) and rewrites everything in `results/baseline/`.
+Open `Outcome_DistilBERT_Baseline.ipynb`, check that the kernel (top right) is **Python (IAT360 NLP)**, then **Run → Run All Cells**. It takes about 2–3 minutes on an RTX 5060 Ti (training itself is under a minute) (much longer on a CPU) and rewrites everything in `results/baseline/`.
 
 | File | What it does |
 |---|---|
