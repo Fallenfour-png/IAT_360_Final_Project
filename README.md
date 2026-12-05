@@ -33,7 +33,7 @@ There's no separate Kaggle test split: all Kaggle labels go to train/val, and th
 - **Base case: every review is assumed to be English.** There's no language detection, translation or filtering.
 
 ## Method
-**Pre-processing** (fixed for every run, not hyperparameters): strip and dedupe text, run leakage checks between splits, tokenize with `max_length=256` (token length p50 = 52, p95 = 132, so 256 truncates only 0.2%). There's no augmentation in the base case. Any augmentation added later counts as pre-processing too.
+**Pre-processing** (fixed for every run, not hyperparameters): strip and dedupe text, run leakage checks between splits, tokenize with `max_length=256` (train/val token length p50 = 51, p95 = 132, max = 173, so nothing is truncated). There's no augmentation in the base case. Any augmentation added later counts as pre-processing too.
 
 **Training:** HF `Trainer`, **fixed 10 epochs for every run**. Epochs are not a hyperparameter. We evaluate each epoch, read the stopping point from the train-vs-validation loss curve, and keep the checkpoint with the lowest validation loss.
 
