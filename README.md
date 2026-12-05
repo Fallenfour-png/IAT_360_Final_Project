@@ -35,7 +35,7 @@ There's no separate Kaggle test split: all Kaggle labels go to train/val, and th
 ## Method
 **Pre-processing** (fixed for every run, not hyperparameters): strip and dedupe text, run leakage checks between splits, tokenize with `max_length=256` (train/val token length p50 = 51, p95 = 132, max = 173, so nothing is truncated). There's no augmentation in the base case. Any augmentation added later counts as pre-processing too.
 
-**Training:** HF `Trainer`, **fixed 50-epoch budget for every run** (baseline and final refit). Epochs are not a hyperparameter. We evaluate each epoch, read the stopping point from the train-vs-validation loss curve, and keep the checkpoint with the lowest validation loss. The progress bar counts steps (batches of 16), not reviews: 425 training reviews ÷ 16 = 27 steps per epoch. The other 75 labelled reviews are validation and are never trained on.
+**Training:** HF `Trainer`, **fixed 30-epoch budget for every run** (baseline, tuning, final refit and best model). Epochs are not a hyperparameter. We evaluate each epoch, read the stopping point from the train-vs-validation loss curve, and keep the checkpoint with the lowest validation loss. The progress bar counts steps (batches of 16), not reviews: 425 training reviews ÷ 16 = 27 steps per epoch. The other 75 labelled reviews are validation and are never trained on.
 
 **Hyperparameters** (base case → 4 sweep values each, one hyperparameter changed per run): learning rate 2e-5 → {1e-5, 3e-5, 5e-5, 1e-4}, batch size 16 → {4, 8, 32, 64}, warmup ratio 0.1 → {0, 0.05, 0.2, 0.3}, dropout 0.1 → {0, 0.2, 0.3, 0.5}. Fixed: weight decay 0.01, seed 42.
 
@@ -46,7 +46,7 @@ There's no separate Kaggle test split: all Kaggle labels go to train/val, and th
 ## Results
 Full output: [`results/baseline/`](results/baseline) and [`results/final_refit/`](results/final_refit) · notebooks: [`Outcome_DistilBERT_Baseline.ipynb`](Outcome_DistilBERT_Baseline.ipynb), [`Outcome_DistilBERT_Final_Refit.ipynb`](Outcome_DistilBERT_Final_Refit.ipynb)
 
-Both DistilBERT runs use the same settings: lr 2e-5, batch 16, weight decay 0.01, warmup 0.1, `max_length` 256, seed 42, fixed 50-epoch budget.
+Both DistilBERT runs use the same settings: lr 2e-5, batch 16, weight decay 0.01, warmup 0.1, `max_length` 256, seed 42, fixed 30-epoch budget.
 
 | Model | Trained on | Val macro-F1 | Test macro-F1 | Test accuracy |
 |---|---|---|---|---|
@@ -129,8 +129,8 @@ Open `Outcome_DistilBERT_Baseline.ipynb`, check that the kernel (top right) is *
 
 | File | What it does |
 |---|---|
-| `Outcome_DistilBERT_Baseline.ipynb` | TF-IDF baseline, DistilBERT training (fixed 50-epoch budget), loss curves, test evaluation, F1–confidence curve |
-| `Outcome_DistilBERT_Final_Refit.ipynb` | **Run after the baseline.** Retrains on all 500 labelled reviews (train + val) with the same settings and the same fixed 50-epoch budget, keeps the final weights, then evaluates once on the team test set. Results go to `results/final_refit/` |
+| `Outcome_DistilBERT_Baseline.ipynb` | TF-IDF baseline, DistilBERT training (fixed 30-epoch budget), loss curves, test evaluation, F1–confidence curve |
+| `Outcome_DistilBERT_Final_Refit.ipynb` | **Run after the baseline.** Retrains on all 500 labelled reviews (train + val) with the same settings and the same fixed 30-epoch budget, keeps the final weights, then evaluates once on the team test set. Results go to `results/final_refit/` |
 | `prepare_data.py` | Builds `data/splits/` from the Sheet exports |
 | `src/outcome_utils.py` | Labels, metrics, confusion matrix and confidence-curve helpers |
 
@@ -144,9 +144,9 @@ Each hyperparameter has its own notebook. It uses the base-case settings exactly
 | `Outcome_DistilBERT_Tuning_warmup_ratio.ipynb` | warmup_0, warmup_0.05, warmup_0.2, warmup_0.3 |
 | `Outcome_DistilBERT_Tuning_dropout.ipynb` | dropout_0, dropout_0.2, dropout_0.3, dropout_0.5 |
 | `Outcome_DistilBERT_Tuning_Compare.ipynb` | run last: all 17 models in one table, best value of each hyperparameter, `results/tuning_best_config.json` for the best-model run |
-| `Outcome_DistilBERT_Best_Model.ipynb` | after Compare: the best config trained on all 500 labelled reviews for 50 epochs, evaluated once on test → `results/best_model/` |
+| `Outcome_DistilBERT_Best_Model.ipynb` | after Compare: the best config trained on all 500 labelled reviews for 30 epochs, evaluated once on test → `results/best_model/` |
 
-Each run writes the same files as the baseline to `results/<run_name>/`. Runs that already have results are skipped (set `FORCE = True` to retrain). The best value is picked on **validation** macro-F1, not test.
+Each run writes the same files as the baseline to `results/<run_name>/`. Runs that already have results with the same epoch budget are skipped (set `FORCE = True` to retrain anyway). The best value is picked on **validation** macro-F1, not test.
 
 **Colab:** open `Outcome_DistilBERT_Baseline.ipynb` from GitHub, set Runtime → GPU, then Run all. The first cell clones this repo and installs requirements.
 
@@ -156,7 +156,7 @@ Outcome_DistilBERT_Baseline.ipynb     base case: TF-IDF baseline, DistilBERT tra
 Outcome_DistilBERT_Final_Refit.ipynb  final model: all 500 labelled reviews, evaluated once on test
 Outcome_DistilBERT_Tuning_<param>.ipynb  one per hyperparameter (learning_rate, batch_size, warmup_ratio, dropout), 4 values each
 Outcome_DistilBERT_Tuning_Compare.ipynb  all tuned runs vs. the baseline, best value per hyperparameter
-Outcome_DistilBERT_Best_Model.ipynb      best config, all 500 labelled reviews, 50 epochs, evaluated once on test
+Outcome_DistilBERT_Best_Model.ipynb      best config, all 500 labelled reviews, 30 epochs, evaluated once on test
 data/raw/            exact exports of the Sheet's train and test tabs
 data/splits/         train.csv, val.csv, test.csv (built by prepare_data.py)
 prepare_data.py      cleaning, dedupe, leakage check, stratified split, token-length stats
