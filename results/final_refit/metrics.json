@@ -12,25 +12,25 @@
   },
   "trained_on": "train + val (all labelled Kaggle reviews)",
   "baseline_best_epoch": 10.0,
-  "train_runtime_s": 50.0,
+  "train_runtime_s": 49.1,
   "n": {
     "train": 500,
-    "test": 89
+    "test": 119
   },
   "distilbert": {
     "test": {
-      "accuracy": 0.6292134831460674,
-      "macro_f1": 0.6285347985347985,
-      "f1_worked_well": 0.75,
-      "f1_no_effect": 0.5641025641025641,
-      "f1_caused_reaction": 0.7,
-      "f1_mixed": 0.5,
-      "f1_no_outcome": 0.6285714285714286
+      "accuracy": 0.5630252100840336,
+      "macro_f1": 0.5608080808080808,
+      "f1_worked_well": 0.6666666666666666,
+      "f1_no_effect": 0.5818181818181818,
+      "f1_caused_reaction": 0.6666666666666666,
+      "f1_mixed": 0.4,
+      "f1_no_outcome": 0.4888888888888889
     }
   },
   "confidence_threshold": {
     "value": 0.65,
-    "test_macro_f1": 0.661236802413273,
-    "test_coverage": 0.9325842696629213
+    "test_macro_f1": 0.5935822626868462,
+    "test_coverage": 0.9327731092436975
   }
 }
