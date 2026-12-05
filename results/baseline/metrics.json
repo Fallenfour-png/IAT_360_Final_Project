@@ -11,7 +11,7 @@
     "seed": 42
   },
   "best_epoch": 9.0,
-  "train_runtime_s": 66.2,
+  "train_runtime_s": 16.0,
   "n": {
     "train": 425,
     "val": 75,

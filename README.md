@@ -44,7 +44,7 @@ There's no separate Kaggle test split: all Kaggle labels go to train/val, and th
 **Baseline:** TF-IDF (1–2-grams) + logistic regression. (A star-rating rule baseline isn't possible because the labelled sheet has no ratings.)
 
 ## Results: base case
-Full output: [`results/baseline/`](results/baseline) · notebook: [`notebooks/01_baseline_distilbert.ipynb`](notebooks/01_baseline_distilbert.ipynb)
+Full output: [`results/baseline/`](results/baseline) · notebook: [`Outcome_DistilBERT_Baseline.ipynb`](Outcome_DistilBERT_Baseline.ipynb)
 
 | Model | Val macro-F1 | Test macro-F1 | Test accuracy |
 |---|---|---|---|
@@ -70,27 +70,61 @@ Test per-class F1 (DistilBERT): worked_well 0.84 · caused_reaction 0.68 · no_o
 **Next steps:** finish the 800 labels and Joseph's 30 test reviews; add more English review data to train/val (confirm with TA); run the hyperparameter sweep (each teammate copies `CONFIG` in the notebook); rerun the best config with 3 seeds (mean ± std); error analysis on `results/baseline/predictions.csv`.
 
 ## How to run
-**Local (Windows, NVIDIA GPU):**
-```bash
-python -m venv .venv
-.venv/Scripts/python -m pip install torch --index-url https://download.pytorch.org/whl/cu128   # RTX 50-series needs cu128+
-.venv/Scripts/python -m pip install -r requirements.txt
-.venv/Scripts/python prepare_data.py            # builds data/splits/
-.venv/Scripts/python -m ipykernel install --sys-prefix --name iat360
-.venv/Scripts/python -m nbconvert --to notebook --execute --inplace \
-    --ExecutePreprocessor.kernel_name=iat360 notebooks/01_baseline_distilbert.ipynb
-```
-Or open the notebook in Jupyter/VS Code with the `.venv` kernel. Training takes about 1 minute on an RTX 5060 Ti.
 
-**Colab:** open `notebooks/01_baseline_distilbert.ipynb` from GitHub, set Runtime → GPU, then Run all. The first cell clones this repo and installs requirements.
+### 1. Get the code
+```
+git clone https://github.com/Fallenfour-png/IAT_360_Final_Project.git IAT_360_Final_project
+cd IAT_360_Final_project
+```
+
+### 2. Set up Python
+You need Python 3.10 or newer. In the project folder:
+```
+python -m venv .venv
+.venv\Scripts\activate            # Windows
+source .venv/bin/activate         # Mac
+```
+
+Install PyTorch first:
+- **NVIDIA GPU (Windows):** `pip install torch --index-url https://download.pytorch.org/whl/cu128`
+- **No NVIDIA GPU, or Mac:** `pip install torch`
+
+Then the rest, and register the notebook kernel:
+```
+pip install -r requirements.txt
+python -m ipykernel install --user --name iat360-nlp --display-name "Python (IAT360 NLP)"
+```
+
+### 3. Build the splits
+```
+python prepare_data.py              # uses data/raw/ already in the repo
+python prepare_data.py --refresh    # re-downloads the Google Sheet first (after labels change)
+```
+It should end with **train 425 / val 75 / test 89**.
+
+### 4. Run the notebook
+```
+jupyter lab
+```
+Open `Outcome_DistilBERT_Baseline.ipynb`, check that the kernel (top right) is **Python (IAT360 NLP)**, then **Run → Run All Cells**. It takes about 1–2 minutes on an RTX 5060 Ti (much longer on a CPU) and rewrites everything in `results/baseline/`.
+
+| File | What it does |
+|---|---|
+| `Outcome_DistilBERT_Baseline.ipynb` | TF-IDF baseline, DistilBERT training (fixed 10 epochs), loss curves, test evaluation, F1–confidence curve |
+| `prepare_data.py` | Builds `data/splits/` from the Sheet exports |
+| `src/outcome_utils.py` | Labels, metrics, confusion matrix and confidence-curve helpers |
+
+For your own hyperparameter, copy the notebook, change one value in `CONFIG` (learning rate, batch size, weight decay or warmup) and `run_name`, then Run All. Results go to `results/<run_name>/`.
+
+**Colab:** open `Outcome_DistilBERT_Baseline.ipynb` from GitHub, set Runtime → GPU, then Run all. The first cell clones this repo and installs requirements.
 
 ## Repository layout
 ```
+Outcome_DistilBERT_Baseline.ipynb   base case: TF-IDF baseline, DistilBERT training, evaluation
 data/raw/            exact exports of the Sheet's train and test tabs
 data/splits/         train.csv, val.csv, test.csv (built by prepare_data.py)
 prepare_data.py      cleaning, dedupe, leakage check, stratified split, token-length stats
 src/outcome_utils.py labels, metrics, confusion matrix, confidence sweep and plots
-notebooks/           01_baseline_distilbert.ipynb (base case)
 results/baseline/    metrics.json, epoch_log.csv, classification_report.txt, plots, predictions
 label_guide.md       label definitions, tie-break rules, annotation process
 ```
