@@ -1,0 +1,12 @@
+# GPU PyTorch: install first from the CUDA index (RTX 50-series needs cu128+), e.g.
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+# Colab already has torch installed.
+torch
+transformers>=4.46
+accelerate
+datasets
+scikit-learn
+pandas
+numpy
+matplotlib
+jupyter

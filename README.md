@@ -1,0 +1,99 @@
+# Skincare Review Outcome Classifier
+
+**IAT 360 · NLP final project · Group 6:** Amy (Thu) Nguyen, Daffodil Ho, Ben Nichiporik, Joseph Lee
+
+We fine-tune **DistilBERT** (`distilbert-base-uncased`) to sort a skincare review into one of five outcome types:
+
+| Label | Meaning |
+|---|---|
+| `worked_well` | Reports a positive effect on the skin |
+| `no_effect` | Used it and saw no change |
+| `caused_reaction` | Breakouts, rash, burning, redness, peeling, etc. |
+| `mixed` | A positive effect plus a reaction or no effect on another concern |
+| `no_outcome` | No skin result mentioned (texture, scent, price, "just started") |
+
+Full definitions, tie-break rules and the annotation process are in **[label_guide.md](label_guide.md)**. Predictions are then aggregated across a product's reviews ("results for skin like yours").
+
+## Data and annotation
+- **Team-labelled data (Google Sheet):** <https://docs.google.com/spreadsheets/d/1U6Orf0-JlprkEgY_NVWVkRwOT3RfjA9k82N7_3JFY2w/edit?usp=sharing>, with one tab per class, a `train` tab and the team `test` tab (with source URLs).
+- **Source dataset for training reviews:** [Sephora Products and Skincare Reviews (Kaggle)](https://www.kaggle.com/datasets/nadyinky/sephora-products-and-skincare-reviews). Only our labelled subset is shared here.
+- Exact exports of the Sheet tabs are in [`data/raw/`](data/raw). `python prepare_data.py --refresh` re-downloads them.
+
+| Split | Source | Size | Per class |
+|---|---|---|---|
+| train | Kaggle reviews, team-labelled (85%, stratified, seed 42) | 425 | 85 |
+| val | Kaggle reviews, team-labelled (15%) | 75 | 15 |
+| test | **Team-collected from outside Kaggle** (Amazon, Paula's Choice, etc.), frozen, evaluated once | 89 | 17–18 |
+
+There's no separate Kaggle test split: all Kaggle labels go to train/val, and the test set is entirely out-of-source, so it shows whether the model works beyond its training data.
+
+**Data notes**
+- Target was 800 labelled reviews (160 per class). The base case uses the 500 done so far.
+- Test currently has 89 of 120: Joseph's 30 rows are still empty, and one review was entered twice with different labels. It's resolved to `mixed` per the label guide (see `RESOLVED_CONFLICTS` in `prepare_data.py`), so `no_effect` has 17.
+- **Base case: every review is assumed to be English.** There's no language detection, translation or filtering.
+
+## Method
+**Pre-processing** (fixed for every run, not hyperparameters): strip and dedupe text, run leakage checks between splits, tokenize with `max_length=256` (token length p50 = 52, p95 = 132, so 256 truncates only 0.2%). There's no augmentation in the base case. Any augmentation added later counts as pre-processing too.
+
+**Training:** HF `Trainer`, **fixed 10 epochs for every run**. Epochs are not a hyperparameter. We evaluate each epoch, read the stopping point from the train-vs-validation loss curve, and keep the checkpoint with the lowest validation loss.
+
+**Hyperparameters** (base case → sweep grid): learning rate 2e-5 → {2e-5, 3e-5, 5e-5}, batch size 16 → {8, 16, 32}, weight decay 0.01 → {0, 0.01}, warmup 0.1 → {0, 0.1}. Seed 42.
+
+**Confidence threshold:** the model abstains when its max softmax probability is below a threshold chosen on validation (best macro-F1 while keeping ≥ 80% of reviews). Abstained reviews are left out of product summaries.
+
+**Baseline:** TF-IDF (1–2-grams) + logistic regression. (A star-rating rule baseline isn't possible because the labelled sheet has no ratings.)
+
+## Results: base case
+Full output: [`results/baseline/`](results/baseline) · notebook: [`notebooks/01_baseline_distilbert.ipynb`](notebooks/01_baseline_distilbert.ipynb)
+
+| Model | Val macro-F1 | Test macro-F1 | Test accuracy |
+|---|---|---|---|
+| TF-IDF + logistic regression | 0.799 | **0.664** | 0.663 |
+| DistilBERT base case | **0.934** | 0.641 | 0.640 |
+| DistilBERT, abstain below 0.75 confidence | 0.953 (on 83% of val) | 0.699 (on 73% of test) | |
+
+Test per-class F1 (DistilBERT): worked_well 0.84 · caused_reaction 0.68 · no_outcome 0.65 · no_effect 0.57 · mixed 0.47. `caused_reaction` recall is 0.78.
+
+| Loss curves (best epoch 9) | F1–confidence curve |
+|---|---|
+| ![loss curve](results/baseline/loss_curve.png) | ![F1-confidence curve](results/baseline/f1_confidence_curve.png) |
+
+![confusion matrix](results/baseline/confusion_matrix.png)
+
+**What the base case shows**
+- Validation loss keeps falling until epoch 9 and ticks up at epoch 10, so training is close to the start of overfitting at the 10-epoch budget. The train/val gap widens after epoch 5.
+- There's a large val→test drop (0.93 → 0.64). It isn't leakage: val and test are equally dissimilar to train (median TF-IDF max-similarity 0.28 vs. 0.27). The test reviews come from other sites and other annotators.
+- On the out-of-source test set, DistilBERT does **not** yet beat TF-IDF (0.641 vs. 0.664). With n = 89, that gap is within noise.
+- The main confusions are `mixed` → `caused_reaction` (7 of 18) and `no_outcome` → `no_effect` (7 of 18), the boundaries the label guide flags as hardest.
+- Abstaining on low-confidence reviews raises test macro-F1 to 0.70 while keeping 73% of reviews.
+
+**Next steps:** finish the 800 labels and Joseph's 30 test reviews; add more English review data to train/val (confirm with TA); run the hyperparameter sweep (each teammate copies `CONFIG` in the notebook); rerun the best config with 3 seeds (mean ± std); error analysis on `results/baseline/predictions.csv`.
+
+## How to run
+**Local (Windows, NVIDIA GPU):**
+```bash
+python -m venv .venv
+.venv/Scripts/python -m pip install torch --index-url https://download.pytorch.org/whl/cu128   # RTX 50-series needs cu128+
+.venv/Scripts/python -m pip install -r requirements.txt
+.venv/Scripts/python prepare_data.py            # builds data/splits/
+.venv/Scripts/python -m ipykernel install --sys-prefix --name iat360
+.venv/Scripts/python -m nbconvert --to notebook --execute --inplace \
+    --ExecutePreprocessor.kernel_name=iat360 notebooks/01_baseline_distilbert.ipynb
+```
+Or open the notebook in Jupyter/VS Code with the `.venv` kernel. Training takes about 1 minute on an RTX 5060 Ti.
+
+**Colab:** open `notebooks/01_baseline_distilbert.ipynb` from GitHub, set Runtime → GPU, then Run all. The first cell clones this repo and installs requirements.
+
+## Repository layout
+```
+data/raw/            exact exports of the Sheet's train and test tabs
+data/splits/         train.csv, val.csv, test.csv (built by prepare_data.py)
+prepare_data.py      cleaning, dedupe, leakage check, stratified split, token-length stats
+src/outcome_utils.py labels, metrics, confusion matrix, confidence sweep and plots
+notebooks/           01_baseline_distilbert.ipynb (base case)
+results/baseline/    metrics.json, epoch_log.csv, classification_report.txt, plots, predictions
+label_guide.md       label definitions, tie-break rules, annotation process
+```
+
+## Ethics
+Reviews are self-reported and not medical evidence, so a "caused a reaction" prediction reflects what customers said, not a verified effect. Some reviews are incentivized (free products). Darker skin tones and some skin types are under-represented in the source data. AI pre-labelling can introduce bias, which is why every label was human-checked. Usernames and author IDs are not included.
