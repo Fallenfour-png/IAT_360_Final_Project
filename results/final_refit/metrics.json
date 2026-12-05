@@ -1,0 +1,35 @@
+{
+  "config": {
+    "run_name": "final_refit",
+    "model_name": "distilbert-base-uncased",
+    "learning_rate": 2e-05,
+    "batch_size": 16,
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.1,
+    "epochs": 10,
+    "max_length": 256,
+    "seed": 42
+  },
+  "trained_on": "train + val (all labelled Kaggle reviews)",
+  "train_runtime_s": 10.0,
+  "n": {
+    "train": 500,
+    "test": 89
+  },
+  "distilbert": {
+    "test": {
+      "accuracy": 0.651685393258427,
+      "macro_f1": 0.6527176763703121,
+      "f1_worked_well": 0.8125,
+      "f1_no_effect": 0.5853658536585366,
+      "f1_caused_reaction": 0.6829268292682927,
+      "f1_mixed": 0.5161290322580645,
+      "f1_no_outcome": 0.6666666666666666
+    }
+  },
+  "confidence_threshold": {
+    "value": 0.65,
+    "test_macro_f1": 0.6816108086307724,
+    "test_coverage": 0.8876404494382022
+  }
+}

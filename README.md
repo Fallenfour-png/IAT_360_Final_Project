@@ -35,7 +35,7 @@ There's no separate Kaggle test split: all Kaggle labels go to train/val, and th
 ## Method
 **Pre-processing** (fixed for every run, not hyperparameters): strip and dedupe text, run leakage checks between splits, tokenize with `max_length=256` (train/val token length p50 = 51, p95 = 132, max = 173, so nothing is truncated). There's no augmentation in the base case. Any augmentation added later counts as pre-processing too.
 
-**Training:** HF `Trainer`, **fixed 10 epochs for every run**. Epochs are not a hyperparameter. We evaluate each epoch, read the stopping point from the train-vs-validation loss curve, and keep the checkpoint with the lowest validation loss.
+**Training:** HF `Trainer`, **fixed 50-epoch budget for every run**. Epochs are not a hyperparameter. We evaluate each epoch, read the stopping point from the train-vs-validation loss curve, and keep the checkpoint with the lowest validation loss. The progress bar counts steps (batches of 16), not reviews: 425 training reviews ÷ 16 = 27 steps per epoch. The other 75 labelled reviews are validation and are never trained on.
 
 **Hyperparameters** (base case → sweep grid): learning rate 2e-5 → {2e-5, 3e-5, 5e-5}, batch size 16 → {8, 16, 32}, weight decay 0.01 → {0, 0.01}, warmup 0.1 → {0, 0.1}. Seed 42.
 
@@ -44,6 +44,8 @@ There's no separate Kaggle test split: all Kaggle labels go to train/val, and th
 **Baseline:** TF-IDF (1–2-grams) + logistic regression. (A star-rating rule baseline isn't possible because the labelled sheet has no ratings.)
 
 ## Results: base case
+> These numbers are from the first **10-epoch** run. Rerun the notebook with the 50-epoch budget, then update this section.
+
 Full output: [`results/baseline/`](results/baseline) · notebook: [`Outcome_DistilBERT_Baseline.ipynb`](Outcome_DistilBERT_Baseline.ipynb)
 
 | Model | Val macro-F1 | Test macro-F1 | Test accuracy |
@@ -106,11 +108,12 @@ It should end with **train 425 / val 75 / test 89**.
 ```
 jupyter lab
 ```
-Open `Outcome_DistilBERT_Baseline.ipynb`, check that the kernel (top right) is **Python (IAT360 NLP)**, then **Run → Run All Cells**. It takes about 1–2 minutes on an RTX 5060 Ti (much longer on a CPU) and rewrites everything in `results/baseline/`.
+Open `Outcome_DistilBERT_Baseline.ipynb`, check that the kernel (top right) is **Python (IAT360 NLP)**, then **Run → Run All Cells**. It takes about 3–5 minutes on an RTX 5060 Ti (much longer on a CPU) and rewrites everything in `results/baseline/`.
 
 | File | What it does |
 |---|---|
-| `Outcome_DistilBERT_Baseline.ipynb` | TF-IDF baseline, DistilBERT training (fixed 10 epochs), loss curves, test evaluation, F1–confidence curve |
+| `Outcome_DistilBERT_Baseline.ipynb` | TF-IDF baseline, DistilBERT training (fixed 50-epoch budget), loss curves, test evaluation, F1–confidence curve |
+| `Outcome_DistilBERT_Final_Refit.ipynb` | **Run after the baseline.** Retrains on all 500 labelled reviews (train + val) with the same settings and the same fixed 50-epoch budget, keeps the final weights, then evaluates once on the team test set. Results go to `results/final_refit/` |
 | `prepare_data.py` | Builds `data/splits/` from the Sheet exports |
 | `src/outcome_utils.py` | Labels, metrics, confusion matrix and confidence-curve helpers |
 
@@ -120,12 +123,14 @@ For your own hyperparameter, copy the notebook, change one value in `CONFIG` (le
 
 ## Repository layout
 ```
-Outcome_DistilBERT_Baseline.ipynb   base case: TF-IDF baseline, DistilBERT training, evaluation
+Outcome_DistilBERT_Baseline.ipynb     base case: TF-IDF baseline, DistilBERT training, evaluation
+Outcome_DistilBERT_Final_Refit.ipynb  final model: all 500 labelled reviews, evaluated once on test
 data/raw/            exact exports of the Sheet's train and test tabs
 data/splits/         train.csv, val.csv, test.csv (built by prepare_data.py)
 prepare_data.py      cleaning, dedupe, leakage check, stratified split, token-length stats
 src/outcome_utils.py labels, metrics, confusion matrix, confidence sweep and plots
 results/baseline/    metrics.json, epoch_log.csv, classification_report.txt, plots, predictions
+results/final_refit/ same outputs for the all-500 model
 label_guide.md       label definitions, tie-break rules, annotation process
 ```
 
