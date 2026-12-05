@@ -37,7 +37,7 @@ There's no separate Kaggle test split: all Kaggle labels go to train/val, and th
 
 **Training:** HF `Trainer`, **fixed 50-epoch budget for every run** (baseline and final refit). Epochs are not a hyperparameter. We evaluate each epoch, read the stopping point from the train-vs-validation loss curve, and keep the checkpoint with the lowest validation loss. The progress bar counts steps (batches of 16), not reviews: 425 training reviews ÷ 16 = 27 steps per epoch. The other 75 labelled reviews are validation and are never trained on.
 
-**Hyperparameters** (base case → sweep grid): learning rate 2e-5 → {2e-5, 3e-5, 5e-5}, batch size 16 → {8, 16, 32}, weight decay 0.01 → {0, 0.01}, warmup 0.1 → {0, 0.1}. Seed 42.
+**Hyperparameters** (base case → 4 sweep values each, one hyperparameter changed per run): learning rate 2e-5 → {1e-5, 3e-5, 5e-5, 1e-4}, batch size 16 → {4, 8, 32, 64}, warmup ratio 0.1 → {0, 0.05, 0.2, 0.3}, dropout 0.1 → {0, 0.2, 0.3, 0.5}. Fixed: weight decay 0.01, seed 42.
 
 **Confidence threshold:** the model abstains when its max softmax probability is below a threshold chosen on validation (best macro-F1 while keeping ≥ 80% of reviews). Abstained reviews are left out of product summaries.
 
@@ -86,7 +86,7 @@ Test per-class F1:
 - **Main confusions:** `mixed` → `caused_reaction` (baseline 7 of 18, refit 5 of 18) and `no_outcome` → `no_effect` (7 and 6 of 18). These are the boundaries the label guide flags as hardest.
 - **Confidence threshold:** abstaining on reviews below 0.65 confidence raises test macro-F1 to about 0.66 while keeping 91–93% of reviews.
 
-**Next steps:** grow training data to 800–1,000 reviews, weighted toward `mixed`, `no_effect` and `no_outcome`, from more Sephora products and a second source such as Amazon skincare reviews (confirm with TA). Finish Joseph's 30 test reviews and replace Amy's duplicate. Run the hyperparameter sweep (each teammate copies `CONFIG` in the baseline notebook). Rerun the best config with 3 seeds (mean ± std). Do error analysis on `results/baseline/predictions.csv`.
+**Next steps:** grow training data to 800–1,000 reviews, weighted toward `mixed`, `no_effect` and `no_outcome`, from more Sephora products and a second source such as Amazon skincare reviews (confirm with TA). Finish Joseph's 30 test reviews and replace Amy's duplicate. Run the hyperparameter sweep (one `Outcome_DistilBERT_Tuning_<param>.ipynb` per hyperparameter, then `Outcome_DistilBERT_Tuning_Compare.ipynb`), then train the best config. Rerun the best config with 3 seeds (mean ± std). Do error analysis on `results/baseline/predictions.csv`.
 
 ## How to run
 
@@ -119,7 +119,7 @@ python -m ipykernel install --user --name iat360-nlp --display-name "Python (IAT
 python prepare_data.py              # uses data/raw/ already in the repo
 python prepare_data.py --refresh    # re-downloads the Google Sheet first (after labels change)
 ```
-It should end with **train 425 / val 75 / test 89**.
+It should end with **train 425 / val 75 / test 119**.
 
 ### 4. Run the notebook
 ```
@@ -134,7 +134,19 @@ Open `Outcome_DistilBERT_Baseline.ipynb`, check that the kernel (top right) is *
 | `prepare_data.py` | Builds `data/splits/` from the Sheet exports |
 | `src/outcome_utils.py` | Labels, metrics, confusion matrix and confidence-curve helpers |
 
-For your own hyperparameter, copy the notebook, change one value in `CONFIG` (learning rate, batch size, weight decay or warmup) and `run_name`, then Run All. Results go to `results/<run_name>/`.
+### 5. Hyperparameter tuning
+Each hyperparameter has its own notebook. It uses the base-case settings exactly and changes only that one hyperparameter, training its 4 values one after another (about 4-6 minutes each on the GPU). Open each in `jupyter lab`, check the kernel is **Python (IAT360 NLP)**, then **Run → Run All Cells**:
+
+| Notebook | Runs |
+|---|---|
+| `Outcome_DistilBERT_Tuning_learning_rate.ipynb` | lr_1e-5, lr_3e-5, lr_5e-5, lr_1e-4 |
+| `Outcome_DistilBERT_Tuning_batch_size.ipynb` | batch_4, batch_8, batch_32, batch_64 |
+| `Outcome_DistilBERT_Tuning_warmup_ratio.ipynb` | warmup_0, warmup_0.05, warmup_0.2, warmup_0.3 |
+| `Outcome_DistilBERT_Tuning_dropout.ipynb` | dropout_0, dropout_0.2, dropout_0.3, dropout_0.5 |
+| `Outcome_DistilBERT_Tuning_Compare.ipynb` | run last: all 17 models in one table, best value of each hyperparameter, `results/tuning_best_config.json` for the best-model run |
+| `Outcome_DistilBERT_Best_Model.ipynb` | after Compare: the best config trained on all 500 labelled reviews for 50 epochs, evaluated once on test → `results/best_model/` |
+
+Each run writes the same files as the baseline to `results/<run_name>/`. Runs that already have results are skipped (set `FORCE = True` to retrain). The best value is picked on **validation** macro-F1, not test.
 
 **Colab:** open `Outcome_DistilBERT_Baseline.ipynb` from GitHub, set Runtime → GPU, then Run all. The first cell clones this repo and installs requirements.
 
@@ -142,6 +154,9 @@ For your own hyperparameter, copy the notebook, change one value in `CONFIG` (le
 ```
 Outcome_DistilBERT_Baseline.ipynb     base case: TF-IDF baseline, DistilBERT training, evaluation
 Outcome_DistilBERT_Final_Refit.ipynb  final model: all 500 labelled reviews, evaluated once on test
+Outcome_DistilBERT_Tuning_<param>.ipynb  one per hyperparameter (learning_rate, batch_size, warmup_ratio, dropout), 4 values each
+Outcome_DistilBERT_Tuning_Compare.ipynb  all tuned runs vs. the baseline, best value per hyperparameter
+Outcome_DistilBERT_Best_Model.ipynb      best config, all 500 labelled reviews, 50 epochs, evaluated once on test
 data/raw/            exact exports of the Sheet's train and test tabs
 data/splits/         train.csv, val.csv, test.csv (built by prepare_data.py)
 prepare_data.py      cleaning, dedupe, leakage check, stratified split, token-length stats

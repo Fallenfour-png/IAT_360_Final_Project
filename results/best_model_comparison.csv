@@ -1,0 +1,5 @@
+team test set,accuracy,macro_f1,f1_worked_well,f1_no_effect,f1_caused_reaction,f1_mixed,f1_no_outcome,macro_f1 @ threshold,coverage @ threshold
+baseline (425),0.64,0.636,0.774,0.609,0.667,0.444,0.688,0.662,0.91
+best config: lr_1e-4 (425),0.629,0.627,0.714,0.605,0.667,0.483,0.667,0.706,0.876
+"final refit, baseline config (500)",0.629,0.629,0.75,0.564,0.7,0.5,0.629,0.661,0.933
+best model (500),0.663,0.663,0.69,0.667,0.7,0.514,0.743,0.66,0.888
