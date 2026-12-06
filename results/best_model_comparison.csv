@@ -1,5 +1,5 @@
-team test set,accuracy,macro_f1,f1_worked_well,f1_no_effect,f1_caused_reaction,f1_mixed,f1_no_outcome,macro_f1 @ threshold,coverage @ threshold
-baseline (425),0.608,0.604,0.739,0.607,0.708,0.381,0.583,0.677,0.767
-best config: batch_8 (425),0.65,0.656,0.791,0.59,0.711,0.583,0.605,0.66,0.983
-"final refit, baseline config (500)",0.65,0.653,0.81,0.596,0.735,0.6,0.524,0.686,0.925
-best model (500),0.633,0.633,0.7,0.678,0.681,0.549,0.558,0.639,0.967
+run,trained on,val macro_f1,val accuracy,test accuracy,test macro_f1,test f1_worked_well,test f1_no_effect,test f1_caused_reaction,test f1_mixed,test f1_no_outcome,test macro_f1 @ threshold,test coverage @ threshold
+"baseline config, train split",848,0.879,0.88,0.717,0.716,0.809,0.679,0.776,0.652,0.667,0.792,0.692
+"best config, train split (validation run)",848,0.879,0.88,0.758,0.754,0.826,0.769,0.793,0.682,0.7,0.792,0.742
+"baseline config, all labelled (final refit)",998,,,0.708,0.705,0.756,0.76,0.75,0.609,0.651,0.726,0.875
+"best config, all labelled (best model)",998,,,0.725,0.72,0.776,0.769,0.755,0.619,0.682,0.748,0.858

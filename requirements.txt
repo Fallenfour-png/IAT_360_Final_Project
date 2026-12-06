@@ -2,7 +2,7 @@
 #   pip install torch --index-url https://download.pytorch.org/whl/cu128
 # Colab already has torch installed.
 torch
-transformers>=4.46
+transformers>=5.0  # from v5, warmup_steps < 1 is read as a ratio of total steps
 accelerate
 datasets
 scikit-learn

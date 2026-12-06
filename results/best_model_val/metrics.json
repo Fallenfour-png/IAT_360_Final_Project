@@ -1,0 +1,47 @@
+{
+  "config": {
+    "dropout": 0.2,
+    "label_smoothing": 0.05,
+    "run_name": "best_model_val",
+    "model_name": "distilbert-base-uncased",
+    "learning_rate": 5e-05,
+    "batch_size": 8,
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.1,
+    "epochs": 30,
+    "max_length": 256,
+    "seed": 42
+  },
+  "best_epoch": 8.0,
+  "train_runtime_s": 85.0,
+  "n": {
+    "train": 848,
+    "val": 150,
+    "test": 120
+  },
+  "distilbert": {
+    "val": {
+      "accuracy": 0.88,
+      "macro_f1": 0.8790324027065417,
+      "f1_worked_well": 0.847457627118644,
+      "f1_no_effect": 0.8571428571428571,
+      "f1_caused_reaction": 0.9354838709677419,
+      "f1_mixed": 0.9032258064516129,
+      "f1_no_outcome": 0.8518518518518519
+    },
+    "test": {
+      "accuracy": 0.7583333333333333,
+      "macro_f1": 0.7540478711693105,
+      "f1_worked_well": 0.8260869565217391,
+      "f1_no_effect": 0.7692307692307693,
+      "f1_caused_reaction": 0.7931034482758621,
+      "f1_mixed": 0.6818181818181818,
+      "f1_no_outcome": 0.7
+    }
+  },
+  "confidence_threshold": {
+    "value": 0.95,
+    "test_macro_f1": 0.7917792998081548,
+    "test_coverage": 0.7416666666666667
+  }
+}

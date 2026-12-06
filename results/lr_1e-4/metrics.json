@@ -3,8 +3,9 @@
     "model_name": "distilbert-base-uncased",
     "learning_rate": 0.0001,
     "batch_size": 16,
-    "warmup_ratio": 0.1,
     "dropout": 0.1,
+    "label_smoothing": 0.0,
+    "warmup_ratio": 0.1,
     "weight_decay": 0.01,
     "epochs": 30,
     "max_length": 256,
@@ -16,36 +17,36 @@
     "value": 0.0001,
     "base_value": 2e-05
   },
-  "best_epoch": 6.0,
-  "train_runtime_s": 31.7,
+  "best_epoch": 3.0,
+  "train_runtime_s": 58.4,
   "n": {
-    "train": 425,
-    "val": 75,
+    "train": 848,
+    "val": 150,
     "test": 120
   },
   "distilbert": {
     "val": {
-      "accuracy": 0.9466666666666667,
-      "macro_f1": 0.9474972191323692,
-      "f1_worked_well": 0.9032258064516129,
-      "f1_no_effect": 0.9655172413793104,
-      "f1_caused_reaction": 0.9032258064516129,
-      "f1_mixed": 1.0,
-      "f1_no_outcome": 0.9655172413793104
+      "accuracy": 0.84,
+      "macro_f1": 0.8393295382669196,
+      "f1_worked_well": 0.8064516129032258,
+      "f1_no_effect": 0.8,
+      "f1_caused_reaction": 0.9666666666666667,
+      "f1_mixed": 0.8235294117647058,
+      "f1_no_outcome": 0.8
     },
     "test": {
-      "accuracy": 0.6666666666666666,
-      "macro_f1": 0.667482269503546,
-      "f1_worked_well": 0.8,
-      "f1_no_effect": 0.6,
-      "f1_caused_reaction": 0.7916666666666666,
-      "f1_mixed": 0.55,
-      "f1_no_outcome": 0.5957446808510638
+      "accuracy": 0.7666666666666667,
+      "macro_f1": 0.7658720949786432,
+      "f1_worked_well": 0.875,
+      "f1_no_effect": 0.7450980392156863,
+      "f1_caused_reaction": 0.7727272727272727,
+      "f1_mixed": 0.7547169811320755,
+      "f1_no_outcome": 0.6818181818181818
     }
   },
   "confidence_threshold": {
-    "value": 0.95,
-    "test_macro_f1": 0.7545438391915154,
-    "test_coverage": 0.7
+    "value": 0.7,
+    "test_macro_f1": 0.8065137201979308,
+    "test_coverage": 0.7666666666666667
   }
 }

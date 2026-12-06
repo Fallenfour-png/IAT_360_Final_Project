@@ -67,8 +67,8 @@ def dedupe(df):
 
 
 def load_train():
-    df = pd.read_csv(RAW / "sheet_train.csv", usecols=["text", "label"])
-    return clean(df)
+    df = pd.read_csv(RAW / "sheet_train.csv").rename(columns={"review_text": "text"})  # the Sheet's header was renamed
+    return clean(df[["text", "label"]])
 
 
 def load_test():
