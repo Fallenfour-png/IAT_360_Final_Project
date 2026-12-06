@@ -16,7 +16,7 @@
   },
   "trained_on": "train + val (all labelled Kaggle reviews)",
   "validation_run": "batch_8",
-  "train_runtime_s": 43.3,
+  "train_runtime_s": 43.2,
   "n": {
     "train": 500,
     "test": 120
