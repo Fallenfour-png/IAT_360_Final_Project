@@ -6,31 +6,31 @@
     "batch_size": 16,
     "weight_decay": 0.01,
     "warmup_ratio": 0.1,
-    "epochs": 50,
+    "epochs": 30,
     "max_length": 256,
     "seed": 42
   },
   "trained_on": "train + val (all labelled Kaggle reviews)",
-  "baseline_best_epoch": 10.0,
-  "train_runtime_s": 49.1,
+  "baseline_best_epoch": 9.0,
+  "train_runtime_s": 29.4,
   "n": {
     "train": 500,
-    "test": 119
+    "test": 120
   },
   "distilbert": {
     "test": {
-      "accuracy": 0.5630252100840336,
-      "macro_f1": 0.5608080808080808,
-      "f1_worked_well": 0.6666666666666666,
-      "f1_no_effect": 0.5818181818181818,
-      "f1_caused_reaction": 0.6666666666666666,
-      "f1_mixed": 0.4,
-      "f1_no_outcome": 0.4888888888888889
+      "accuracy": 0.65,
+      "macro_f1": 0.6529036877909058,
+      "f1_worked_well": 0.8095238095238095,
+      "f1_no_effect": 0.5964912280701754,
+      "f1_caused_reaction": 0.7346938775510204,
+      "f1_mixed": 0.6,
+      "f1_no_outcome": 0.5238095238095238
     }
   },
   "confidence_threshold": {
-    "value": 0.65,
-    "test_macro_f1": 0.5935822626868462,
-    "test_coverage": 0.9327731092436975
+    "value": 0.75,
+    "test_macro_f1": 0.6855918883524901,
+    "test_coverage": 0.925
   }
 }

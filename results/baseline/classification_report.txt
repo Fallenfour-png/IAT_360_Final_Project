@@ -1,11 +1,11 @@
                  precision    recall  f1-score   support
 
-    worked_well      0.882     0.625     0.732        24
-      no_effect      0.463     0.826     0.594        23
-caused_reaction      0.567     0.708     0.630        24
-          mixed      0.500     0.292     0.368        24
-     no_outcome      0.706     0.500     0.585        24
+    worked_well      0.773     0.708     0.739        24
+      no_effect      0.531     0.708     0.607        24
+caused_reaction      0.708     0.708     0.708        24
+          mixed      0.444     0.333     0.381        24
+     no_outcome      0.583     0.583     0.583        24
 
-       accuracy                          0.588       119
-      macro avg      0.624     0.590     0.582       119
-   weighted avg      0.625     0.588     0.582       119
+       accuracy                          0.608       120
+      macro avg      0.608     0.608     0.604       120
+   weighted avg      0.608     0.608     0.604       120

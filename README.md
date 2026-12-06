@@ -50,25 +50,25 @@ Both DistilBERT runs use the same settings: lr 2e-5, batch 16, weight decay 0.01
 
 | Model | Trained on | Val macro-F1 | Test macro-F1 | Test accuracy |
 |---|---|---|---|---|
-| TF-IDF + logistic regression | 425 | 0.799 | **0.664** | 0.663 |
-| DistilBERT baseline (checkpoint from epoch 10, lowest val loss) | 425 | **0.947** | 0.636 | 0.640 |
-| DistilBERT final refit (train + val, weights after epoch 50) | 500 | n/a | 0.629 | 0.629 |
-| Baseline, abstain below 0.65 confidence | 425 | 0.959 (on 96% of val) | 0.662 (on 91% of test) | |
-| Final refit, abstain below 0.65 confidence | 500 | n/a | 0.661 (on 93% of test) | |
+| TF-IDF + logistic regression | 425 | 0.799 | 0.595 | 0.600 |
+| DistilBERT baseline (checkpoint from epoch 9, lowest val loss) | 425 | **0.947** | 0.604 | 0.608 |
+| DistilBERT final refit (train + val, weights after epoch 30) | 500 | n/a | **0.653** | 0.650 |
+| Baseline, abstain below 0.75 confidence | 425 | 0.956 (on 91% of val) | 0.677 (on 77% of test) | |
+| Final refit, abstain below 0.75 confidence | 500 | n/a | 0.686 (on 93% of test) | |
 
-Test per-class F1:
+Test per-class F1 (120 test reviews, 24 per class):
 
 | Class | Baseline | Final refit |
 |---|---|---|
-| worked_well | 0.77 | 0.75 |
-| no_effect | 0.61 | 0.56 |
-| caused_reaction | 0.67 | 0.70 |
-| mixed | 0.44 | 0.50 |
-| no_outcome | 0.69 | 0.63 |
+| worked_well | 0.74 | 0.81 |
+| no_effect | 0.61 | 0.60 |
+| caused_reaction | 0.71 | 0.73 |
+| mixed | 0.38 | 0.60 |
+| no_outcome | 0.58 | 0.52 |
 
-`caused_reaction` recall is 0.78 for both models.
+`caused_reaction` recall is 0.71 for the baseline and 0.75 for the final refit.
 
-| Baseline loss curves (best epoch 10) | Baseline F1–confidence curve |
+| Baseline loss curves (best epoch 9) | Baseline F1–confidence curve |
 |---|---|
 | ![loss curve](results/baseline/loss_curve.png) | ![F1-confidence curve](results/baseline/f1_confidence_curve.png) |
 
@@ -79,14 +79,15 @@ Test per-class F1:
 ![final refit training loss](results/final_refit/train_loss.png)
 
 **What the results show**
-- **Stopping point:** validation loss is lowest at **epoch 10** (0.243), then climbs slowly to 0.333 at epoch 50 while training loss goes to about 0. That's the start of overfitting. Validation macro-F1 stays around 0.95 after epoch 10, so the later epochs mostly make the model more overconfident rather than changing its labels. The baseline keeps the epoch-10 checkpoint.
-- **Final refit:** training on all 500 reviews didn't improve test macro-F1 (0.629 vs. 0.636). The refit has no validation set, so it keeps the weights after epoch 50, past the epoch-10 stopping point. An earlier 10-epoch refit scored 0.653. With 89 test reviews, all of these differences are within noise.
-- **Val→test drop (0.95 → 0.64):** it isn't leakage. Val and test are equally dissimilar to train (median TF-IDF max-similarity 0.28 vs. 0.27). The test reviews come from other sites and other annotators, so the model doesn't yet generalize well beyond the 500 Sephora reviews.
-- **DistilBERT vs. TF-IDF:** on the out-of-source test set, DistilBERT doesn't yet beat TF-IDF (0.636 vs. 0.664). This points to more and more varied training data as the next step, rather than more epochs.
-- **Main confusions:** `mixed` → `caused_reaction` (baseline 7 of 18, refit 5 of 18) and `no_outcome` → `no_effect` (7 and 6 of 18). These are the boundaries the label guide flags as hardest.
-- **Confidence threshold:** abstaining on reviews below 0.65 confidence raises test macro-F1 to about 0.66 while keeping 91–93% of reviews.
+- **Stopping point:** validation loss is lowest at **epoch 9** (0.255), then climbs slowly to 0.315 at epoch 30 while training loss goes to about 0. That's the start of overfitting. Across all 17 tuning runs the best epoch fell between 6 and 25, so a 30-epoch budget leaves room without wasting compute. The baseline keeps the epoch-9 checkpoint.
+- **Final refit:** training on all 500 reviews improved test macro-F1 (0.653 vs. 0.604), mostly on `mixed` (15 of 24 correct vs. 8). The refit has no validation set, so it keeps the weights after epoch 30. With 120 test reviews, a gap this size is still close to noise.
+- **Cleaned test set:** the test set was relabelled against the label guide (duplicates removed, borderline `mixed` reviews fixed) and rebalanced to 6 reviews per class per collector. Both models scored higher afterwards (baseline 0.582 → 0.604, refit 0.561 → 0.653).
+- **Val→test drop (0.95 → 0.60–0.65):** it isn't leakage. Val and test are equally dissimilar to train (median TF-IDF max-similarity 0.28 vs. 0.27). The test reviews come from other sites and other annotators, so the model doesn't yet generalize well beyond the 500 Sephora reviews.
+- **DistilBERT vs. TF-IDF:** the baseline only matches TF-IDF on the out-of-source test set (0.604 vs. 0.595); the final refit beats it (0.653). This points to more and more varied training data as the next step, rather than more epochs or more tuning.
+- **Main confusions:** `no_outcome` → `no_effect` (7 of 24 for both models), `mixed` → `no_effect` (5 for both) and `mixed` → `caused_reaction` (baseline 5, refit 3), and `worked_well` → `mixed` (5 for both). `no_effect` is the model's fallback guess: most wrong predictions land on it. The `no_outcome` misses are complaints (shipping, packaging, white cast) and "just started" reviews, which are rare in training.
+- **Confidence threshold:** abstaining on reviews below 0.75 confidence raises test macro-F1 to 0.68–0.69, keeping 77% (baseline) or 93% (refit) of reviews.
 
-**Next steps:** grow training data to 800–1,000 reviews, weighted toward `mixed`, `no_effect` and `no_outcome`, from more Sephora products and a second source such as Amazon skincare reviews (confirm with TA). Finish Joseph's 30 test reviews and replace Amy's duplicate. Run the hyperparameter sweep (one `Outcome_DistilBERT_Tuning_<param>.ipynb` per hyperparameter, then `Outcome_DistilBERT_Tuning_Compare.ipynb`), then train the best config. Rerun the best config with 3 seeds (mean ± std). Do error analysis on `results/baseline/predictions.csv`.
+**Next steps:** grow training data to 800–1,000 reviews, weighted toward `no_outcome` complaints and "just started" reviews, clean `mixed` reviews, and `worked_well` reviews with a non-skin "but", from more Sephora products and a second source such as Amazon skincare reviews (confirm with TA). After adding training data, rerun the hyperparameter sweep and best model (the first sweep only tied the baseline on validation). Rerun the best config with 3 seeds (mean ± std). Do error analysis on `results/baseline/predictions.csv`.
 
 ## How to run
 
@@ -119,7 +120,7 @@ python -m ipykernel install --user --name iat360-nlp --display-name "Python (IAT
 python prepare_data.py              # uses data/raw/ already in the repo
 python prepare_data.py --refresh    # re-downloads the Google Sheet first (after labels change)
 ```
-It should end with **train 425 / val 75 / test 119**.
+It should end with **train 425 / val 75 / test 120**.
 
 ### 4. Run the notebook
 ```
