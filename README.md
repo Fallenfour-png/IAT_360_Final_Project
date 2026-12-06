@@ -87,7 +87,38 @@ Test per-class F1 (120 test reviews, 24 per class):
 - **Main confusions:** `no_outcome` → `no_effect` (7 of 24 for both models), `mixed` → `no_effect` (5 for both) and `mixed` → `caused_reaction` (baseline 5, refit 3), and `worked_well` → `mixed` (5 for both). `no_effect` is the model's fallback guess: most wrong predictions land on it. The `no_outcome` misses are complaints (shipping, packaging, white cast) and "just started" reviews, which are rare in training.
 - **Confidence threshold:** abstaining on reviews below 0.75 confidence raises test macro-F1 to 0.68–0.69, keeping 77% (baseline) or 93% (refit) of reviews.
 
-**Next steps:** grow training data to 800–1,000 reviews, weighted toward `no_outcome` complaints and "just started" reviews, clean `mixed` reviews, and `worked_well` reviews with a non-skin "but", from more Sephora products and a second source such as Amazon skincare reviews (confirm with TA). After adding training data, rerun the hyperparameter sweep and best model (the first sweep only tied the baseline on validation). Rerun the best config with 3 seeds (mean ± std). Do error analysis on `results/baseline/predictions.csv`.
+### Hyperparameter tuning
+Full output: [`results/tuning_all_summary.csv`](results/tuning_all_summary.csv), [`results/best_model/`](results/best_model) · notebooks: [`Outcome_DistilBERT_Compare.ipynb`](Outcome_DistilBERT_Compare.ipynb), [`Outcome_DistilBERT_Best_Model.ipynb`](Outcome_DistilBERT_Best_Model.ipynb)
+
+Each hyperparameter was changed on its own from the baseline (4 values each, 16 runs plus the baseline, all 30 epochs, seed 42). The best value of each was picked on **validation** macro-F1.
+
+| Hyperparameter | Values tried (baseline in bold) | Best val macro-F1 | Picked |
+|---|---|---|---|
+| learning rate | 1e-5, **2e-5**, 3e-5, 5e-5, 1e-4 | 0.947 (2e-5 and 1e-4 tie) | 2e-5 (baseline) |
+| batch size | 4, 8, **16**, 32, 64 | **0.960** (8) | **8** |
+| warmup ratio | 0, 0.05, **0.1**, 0.2, 0.3 | 0.947 (0.1) | 0.1 (baseline) |
+| dropout | 0, **0.1**, 0.2, 0.3, 0.5 | 0.947 (0.1) | 0.1 (baseline) |
+
+Best config: lr 2e-5, **batch 8**, warmup 0.1, dropout 0.1, weight decay 0.01, 30 epochs.
+
+| Model | Trained on | Test macro-F1 | Test accuracy |
+|---|---|---|---|
+| Baseline config | 425 | 0.604 | 0.608 |
+| Best config (batch 8) | 425 | 0.656 | 0.650 |
+| Final refit, baseline config | 500 | 0.653 | 0.650 |
+| **Best model** (best config, final weights after epoch 30) | 500 | 0.633 | 0.633 |
+
+![all tuning runs](results/tuning_all_comparison.png)
+
+**What the tuning shows**
+- **Only batch size changed.** Batch 8 beat the baseline on validation by one review (72 vs. 71 of 75 correct). Learning rate 1e-4 tied the baseline exactly, so the baseline value was kept.
+- **Clearly worse settings:** dropout 0.5 (val 0.788, test 0.485), learning rate 5e-5 (val 0.884) and batch 4 (val 0.920, test 0.555). Everything else landed within about 0.03 of the baseline on validation.
+- **Validation is near its ceiling.** With 75 validation reviews, one review is worth about 0.013 macro-F1, so most of the differences between runs are one or two reviews.
+- **Test scores don't follow validation.** Reasonable settings scored anywhere from 0.61 to 0.67 on test, and the baseline happened to sit at the low end (0.604). The best model (0.633) scored two reviews below the baseline-config refit (0.653). Both are within noise, and switching to whichever scored highest on test would mean picking on test.
+- **Check: picking on test instead.** As a one-off check, the best value of each hyperparameter was also picked on test macro-F1 (lr 1e-4, batch 8, warmup 0.3, dropout 0) and trained on all 500 reviews the same way. It scored **0.601** (72/120), below the validation-picked best model (0.633, 76/120). The two models agree on 93 of 120 reviews; each gets reviews right that the other misses (12 vs. 8), and an exact McNemar test gives p = 0.50, so neither is better. Each test "winner" had won by only 1–3 reviews, and the four values had never been trained together. This is why the best model is always picked on validation: picking on test only looked better and did not hold up. The test-picked run was removed afterwards.
+- **Takeaway:** tuning doesn't fix the val→test gap. More varied training data is the next lever, then a rerun of this sweep with 3 seeds per setting.
+
+**Next steps:** grow training data to 800–1,000 reviews, weighted toward `no_outcome` complaints and "just started" reviews, clean `mixed` reviews, and `worked_well` reviews with a non-skin "but", from more Sephora products and a second source such as Amazon skincare reviews (confirm with TA). After adding training data, rerun the hyperparameter sweep and best model, with 3 seeds per setting (mean ± std). Do error analysis on `results/baseline/predictions.csv`.
 
 ## How to run
 
@@ -144,8 +175,8 @@ Each hyperparameter has its own notebook. It uses the base-case settings exactly
 | `Outcome_DistilBERT_Tuning_batch_size.ipynb` | batch_4, batch_8, batch_32, batch_64 |
 | `Outcome_DistilBERT_Tuning_warmup_ratio.ipynb` | warmup_0, warmup_0.05, warmup_0.2, warmup_0.3 |
 | `Outcome_DistilBERT_Tuning_dropout.ipynb` | dropout_0, dropout_0.2, dropout_0.3, dropout_0.5 |
-| `Outcome_DistilBERT_Tuning_Compare.ipynb` | run last: all 17 models in one table, best value of each hyperparameter, `results/tuning_best_config.json` for the best-model run |
-| `Outcome_DistilBERT_Best_Model.ipynb` | after Compare: the best config trained on all 500 labelled reviews for 30 epochs, evaluated once on test → `results/best_model/` |
+| `Outcome_DistilBERT_Compare.ipynb` | run after the four tuning notebooks: all 17 models in one table, best value of each hyperparameter picked on validation, `results/tuning_best_config.json` for the best-model run |
+| `Outcome_DistilBERT_Best_Model.ipynb` | after Compare: the validation-picked best config trained on all 500 labelled reviews for 30 epochs, evaluated once on test → `results/best_model/` |
 
 Each run writes the same files as the baseline to `results/<run_name>/`. Runs that already have results with the same epoch budget are skipped (set `FORCE = True` to retrain anyway). The best value is picked on **validation** macro-F1, not test.
 
@@ -156,7 +187,7 @@ Each run writes the same files as the baseline to `results/<run_name>/`. Runs th
 Outcome_DistilBERT_Baseline.ipynb     base case: TF-IDF baseline, DistilBERT training, evaluation
 Outcome_DistilBERT_Final_Refit.ipynb  final model: all 500 labelled reviews, evaluated once on test
 Outcome_DistilBERT_Tuning_<param>.ipynb  one per hyperparameter (learning_rate, batch_size, warmup_ratio, dropout), 4 values each
-Outcome_DistilBERT_Tuning_Compare.ipynb  all tuned runs vs. the baseline, best value per hyperparameter
+Outcome_DistilBERT_Compare.ipynb         all tuned runs vs. the baseline, best value per hyperparameter (picked on validation)
 Outcome_DistilBERT_Best_Model.ipynb      best config, all 500 labelled reviews, 30 epochs, evaluated once on test
 data/raw/            exact exports of the Sheet's train and test tabs
 data/splits/         train.csv, val.csv, test.csv (built by prepare_data.py)
@@ -164,6 +195,9 @@ prepare_data.py      cleaning, dedupe, leakage check, stratified split, token-le
 src/outcome_utils.py labels, metrics, confusion matrix, confidence sweep and plots
 results/baseline/    metrics.json, epoch_log.csv, classification_report.txt, plots, predictions
 results/final_refit/ same outputs for the all-500 model
+results/<run_name>/  one folder per tuning run (lr_*, batch_*, warmup_*, dropout_*)
+results/best_model/  best config trained on all 500, evaluated on test
+results/tuning_*     per-hyperparameter and combined summaries, plots, tuning_best_config.json
 label_guide.md       label definitions, tie-break rules, annotation process
 ```
 

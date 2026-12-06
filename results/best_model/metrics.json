@@ -3,38 +3,38 @@
     "dropout": 0.1,
     "run_name": "best_model",
     "model_name": "distilbert-base-uncased",
-    "learning_rate": 0.0001,
-    "batch_size": 16,
+    "learning_rate": 2e-05,
+    "batch_size": 8,
     "weight_decay": 0.01,
     "warmup_ratio": 0.1,
-    "epochs": 50,
+    "epochs": 30,
     "max_length": 256,
     "seed": 42
   },
   "tuned": {
-    "learning_rate": 0.0001
+    "batch_size": 8
   },
   "trained_on": "train + val (all labelled Kaggle reviews)",
-  "validation_run": "lr_1e-4",
-  "train_runtime_s": 49.4,
+  "validation_run": "batch_8",
+  "train_runtime_s": 43.3,
   "n": {
     "train": 500,
-    "test": 89
+    "test": 120
   },
   "distilbert": {
     "test": {
-      "accuracy": 0.6629213483146067,
-      "macro_f1": 0.6626929392446634,
-      "f1_worked_well": 0.6896551724137931,
-      "f1_no_effect": 0.6666666666666666,
-      "f1_caused_reaction": 0.7,
-      "f1_mixed": 0.5142857142857142,
-      "f1_no_outcome": 0.7428571428571429
+      "accuracy": 0.6333333333333333,
+      "macro_f1": 0.6331952616503121,
+      "f1_worked_well": 0.7,
+      "f1_no_effect": 0.6779661016949152,
+      "f1_caused_reaction": 0.6808510638297872,
+      "f1_mixed": 0.5490196078431373,
+      "f1_no_outcome": 0.5581395348837209
     }
   },
   "confidence_threshold": {
-    "value": 0.95,
-    "test_macro_f1": 0.6599641218996057,
-    "test_coverage": 0.8876404494382022
+    "value": 0.5,
+    "test_macro_f1": 0.6388770764119601,
+    "test_coverage": 0.9666666666666667
   }
 }
